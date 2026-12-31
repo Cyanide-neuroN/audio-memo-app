@@ -11,7 +11,44 @@
   }
 
   /**
-   * 外部JSONや古い形式のデータを現行スキーマに正規化する
+   * 複数比較項目を正規化する（旧形式の comparison 文字列からの移行互換を含む）
+   */
+  function normalizeComparisonItems(rawItems, legacyComparison) {
+    if (Array.isArray(rawItems) && rawItems.length > 0) {
+      const normalized = rawItems
+        .filter(function (item) {
+          return item && typeof item === 'object';
+        })
+        .map(function (item) {
+          return {
+            model:
+              typeof item.model === 'string'
+                ? item.model
+                : item.model !== undefined && item.model !== null
+                  ? String(item.model)
+                  : '',
+            note:
+              typeof item.note === 'string'
+                ? item.note
+                : item.note !== undefined && item.note !== null
+                  ? String(item.note)
+                  : '',
+          };
+        });
+      if (normalized.length > 0) {
+        return normalized;
+      }
+    }
+
+    if (typeof legacyComparison === 'string' && legacyComparison.trim() !== '') {
+      return [{ model: '', note: legacyComparison }];
+    }
+
+    return [{ model: '', note: '' }];
+  }
+
+  /**
+   * 外部JSONや古い形式のデータを現行スキーマに正規化する（常に新しいオブジェクトを返す）
    */
   function normalizeMemo(raw) {
     const base = AudioMemo.createEmptyMemo();
@@ -21,6 +58,14 @@
 
     const result = {};
     Object.keys(base).forEach(function (key) {
+      if (key === 'comparisonItems') {
+        result.comparisonItems = normalizeComparisonItems(
+          raw.comparisonItems,
+          raw.comparison
+        );
+        return;
+      }
+
       if (typeof raw[key] === 'string') {
         result[key] = raw[key];
       } else if (raw[key] !== undefined && raw[key] !== null) {
@@ -35,6 +80,12 @@
     }
     if (!AudioMemo.CONFIG.SOUND_SIGNATURES.includes(result.soundSignature)) {
       result.soundSignature = '指定なし';
+    }
+    if (!AudioMemo.CONFIG.DONSHARI_DETAILS.includes(result.soundSignatureDetail)) {
+      result.soundSignatureDetail = 'ドンシャリ';
+    }
+    if (!AudioMemo.CONFIG.FIT_ISOLATION_RATINGS.includes(result.fitAndIsolationRating)) {
+      result.fitAndIsolationRating = '指定なし';
     }
 
     AudioMemo.CONFIG.RATED_SECTIONS.forEach(function (sec) {

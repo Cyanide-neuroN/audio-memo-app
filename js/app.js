@@ -32,6 +32,7 @@
     ['fieldTags', 'tags'],
     ['fieldRawMemo', 'rawMemo'],
     ['fieldSoundSignature', 'soundSignature'],
+    ['fieldSoundSignatureDetail', 'soundSignatureDetail'],
     ['fieldSoundSignatureCustom', 'soundSignatureCustom'],
     ['fieldBasicPerformanceRating', 'basicPerformanceRating'],
     ['fieldBasicPerformanceText', 'basicPerformanceText'],
@@ -48,8 +49,8 @@
     ['fieldTrebleText', 'trebleText'],
     ['fieldSoundstageRating', 'soundstageRating'],
     ['fieldSoundstageText', 'soundstageText'],
+    ['fieldFitAndIsolationRating', 'fitAndIsolationRating'],
     ['fieldFitAndIsolation', 'fitAndIsolation'],
-    ['fieldComparison', 'comparison'],
     ['fieldDrivingAndNotes', 'drivingAndNotes'],
     ['fieldSummary', 'summary'],
     ['fieldXShortPost', 'xShortPost'],
@@ -78,6 +79,8 @@
     dom.toggleMetaBtn = document.getElementById('toggleMetaBtn');
     dom.metaFieldsContainer = document.getElementById('metaFieldsContainer');
     dom.deleteMemoBtn = document.getElementById('deleteMemoBtn');
+    dom.addComparisonItemBtn = document.getElementById('addComparisonItemBtn');
+    dom.comparisonItemsList = document.getElementById('comparisonItemsList');
 
     dom.fields = {};
     FORM_FIELD_MAP.forEach(function (pair) {
@@ -134,6 +137,20 @@
       opt.value = sig;
       opt.textContent = sig;
       dom.fields.fieldSoundSignature.appendChild(opt);
+    });
+
+    CONFIG.DONSHARI_DETAILS.forEach(function (detail) {
+      const opt = document.createElement('option');
+      opt.value = detail;
+      opt.textContent = detail;
+      dom.fields.fieldSoundSignatureDetail.appendChild(opt);
+    });
+
+    CONFIG.FIT_ISOLATION_RATINGS.forEach(function (rating) {
+      const opt = document.createElement('option');
+      opt.value = rating;
+      opt.textContent = rating;
+      dom.fields.fieldFitAndIsolationRating.appendChild(opt);
     });
 
     const ratingSelects = document.querySelectorAll('.rating-select');
@@ -212,9 +229,78 @@
     Storage.savePrefs(state.prefs);
   }
 
-  function updateSoundSignatureCustomVisibility() {
-    const isCustom = dom.fields.fieldSoundSignature.value === 'その他';
-    dom.fields.fieldSoundSignatureCustom.hidden = !isCustom;
+  function updateSoundSignatureSubControls() {
+    const val = dom.fields.fieldSoundSignature.value;
+    dom.fields.fieldSoundSignatureDetail.hidden = val !== 'ドンシャリ';
+    dom.fields.fieldSoundSignatureCustom.hidden = val !== 'その他';
+  }
+
+  function renderComparisonItems(focusIndex) {
+    if (!Array.isArray(state.currentMemo.comparisonItems) || state.currentMemo.comparisonItems.length === 0) {
+      state.currentMemo.comparisonItems = [{ model: '', note: '' }];
+    }
+
+    dom.comparisonItemsList.innerHTML = '';
+    const items = state.currentMemo.comparisonItems;
+
+    items.forEach(function (item, idx) {
+      const card = document.createElement('div');
+      card.className = 'comparison-item-card';
+
+      const head = document.createElement('div');
+      head.className = 'comparison-item-head';
+
+      const modelInput = document.createElement('input');
+      modelInput.type = 'text';
+      modelInput.className = 'comparison-item-model';
+      modelInput.value = item.model || '';
+      modelInput.placeholder = `比較機種名 ${idx + 1}（例：AirPods Pro 2）`;
+      modelInput.setAttribute('aria-label', `比較機種名 ${idx + 1}`);
+
+      modelInput.addEventListener('input', function () {
+        state.currentMemo.comparisonItems[idx].model = modelInput.value;
+        state.currentMemo.comparison = '';
+        markDirtyAndRefresh();
+      });
+
+      head.appendChild(modelInput);
+
+      if (items.length > 1) {
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'outline btn-xs btn-danger';
+        removeBtn.textContent = '削除';
+        removeBtn.setAttribute('aria-label', `比較機種 ${idx + 1} を削除`);
+        removeBtn.addEventListener('click', function () {
+          state.currentMemo.comparisonItems.splice(idx, 1);
+          state.currentMemo.comparison = '';
+          renderComparisonItems();
+          markDirtyAndRefresh();
+        });
+        head.appendChild(removeBtn);
+      }
+
+      const noteTextarea = document.createElement('textarea');
+      noteTextarea.className = 'comparison-item-note';
+      noteTextarea.rows = 3;
+      noteTextarea.value = item.note || '';
+      noteTextarea.placeholder = '比較試聴機種との音質・定位・装着感などの違い';
+      noteTextarea.setAttribute('aria-label', `比較機種 ${idx + 1} との違い`);
+
+      noteTextarea.addEventListener('input', function () {
+        state.currentMemo.comparisonItems[idx].note = noteTextarea.value;
+        state.currentMemo.comparison = '';
+        markDirtyAndRefresh();
+      });
+
+      card.appendChild(head);
+      card.appendChild(noteTextarea);
+      dom.comparisonItemsList.appendChild(card);
+
+      if (focusIndex === idx) {
+        modelInput.focus();
+      }
+    });
   }
 
   function updateSaveStatusUI() {
@@ -243,7 +329,8 @@
         el.value = state.currentMemo[pair[1]] || '';
       }
     });
-    updateSoundSignatureCustomVisibility();
+    updateSoundSignatureSubControls();
+    renderComparisonItems();
     state.copiedThreadSignatures.clear();
     updateSaveStatusUI();
     renderMemoList();
@@ -270,15 +357,19 @@
     }, 250);
   }
 
-  function handleFormInput() {
-    readFormIntoCurrentMemo();
-    updateSoundSignatureCustomVisibility();
+  function markDirtyAndRefresh() {
     state.isDirty = true;
     updateSaveStatusUI();
     scheduleDraftSave();
     if (dom.outputModal.open) {
       renderOutputModal();
     }
+  }
+
+  function handleFormInput() {
+    readFormIntoCurrentMemo();
+    updateSoundSignatureSubControls();
+    markDirtyAndRefresh();
   }
 
   function confirmDiscardIfDirty() {
@@ -308,11 +399,23 @@
       Formatter.getSoundSignatureDisplay(memo),
       memo.intro,
       memo.summary,
+      memo.fitAndIsolationRating && memo.fitAndIsolationRating !== '指定なし'
+        ? memo.fitAndIsolationRating
+        : '',
       memo.fitAndIsolation,
       memo.comparison,
       memo.drivingAndNotes,
       memo.xShortPost,
     ];
+
+    if (Array.isArray(memo.comparisonItems)) {
+      memo.comparisonItems.forEach(function (item) {
+        if (item && typeof item === 'object') {
+          parts.push(item.model || '');
+          parts.push(item.note || '');
+        }
+      });
+    }
 
     CONFIG.RATED_SECTIONS.forEach(function (sec) {
       if (memo[sec.ratingField] && memo[sec.ratingField] !== '指定なし') {
@@ -444,21 +547,22 @@
 
     const now = new Date().toISOString();
     const isNew = !state.currentMemo.id;
+    state.currentMemo.comparison = '';
     if (isNew) {
       state.currentMemo.id = Storage.generateId();
       state.currentMemo.createdAt = now;
       state.currentMemo.updatedAt = now;
-      state.memos.push(Object.assign({}, state.currentMemo));
+      state.memos.push(Storage.normalizeMemo(state.currentMemo));
     } else {
       state.currentMemo.updatedAt = now;
       const idx = state.memos.findIndex(function (m) {
         return m.id === state.currentMemo.id;
       });
       if (idx >= 0) {
-        state.memos[idx] = Object.assign({}, state.currentMemo);
+        state.memos[idx] = Storage.normalizeMemo(state.currentMemo);
       } else {
         if (!state.currentMemo.createdAt) state.currentMemo.createdAt = now;
-        state.memos.push(Object.assign({}, state.currentMemo));
+        state.memos.push(Storage.normalizeMemo(state.currentMemo));
       }
     }
 
@@ -827,6 +931,17 @@
       if (!el) return;
       const evt = el.tagName === 'SELECT' ? 'change' : 'input';
       el.addEventListener(evt, handleFormInput);
+    });
+
+    // 比較機種の追加ボタン
+    dom.addComparisonItemBtn.addEventListener('click', function () {
+      if (!Array.isArray(state.currentMemo.comparisonItems)) {
+        state.currentMemo.comparisonItems = [];
+      }
+      state.currentMemo.comparisonItems.push({ model: '', note: '' });
+      const newIndex = state.currentMemo.comparisonItems.length - 1;
+      renderComparisonItems(newIndex);
+      markDirtyAndRefresh();
     });
 
     // 検索・カテゴリ絞込

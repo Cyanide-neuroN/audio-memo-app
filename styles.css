@@ -469,10 +469,45 @@ body[data-mode="writing"] .raw-memo-textarea {
   font-size: 0.86rem;
 }
 
-.signature-custom-input {
+.signature-custom-input,
+.signature-detail-select {
   margin-top: 0.25rem;
   padding: 0.42rem 0.7rem;
   height: auto;
+}
+
+.signature-detail-select {
+  padding-right: 2rem;
+}
+
+/* 複数比較機種リスト */
+.comparison-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.comparison-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+  background-color: #f8fafc;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+}
+
+.comparison-item-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.comparison-item-model {
+  flex: 1;
+  padding: 0.4rem 0.65rem;
+  height: auto;
+  font-size: 0.88rem;
 }
 
 /* 出力モーダル */

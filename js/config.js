@@ -23,6 +23,7 @@
       'イヤホン',
       'ヘッドホン',
       'TWS',
+      'DAP',
       'アンプ・DAC',
       'ケーブル',
       'その他',
@@ -32,10 +33,19 @@
     SOUND_SIGNATURES: [
       '指定なし',
       'フラット',
+      '低音寄り',
+      '高音寄り',
       'ドンシャリ',
       'カマボコ',
       'W字型',
       'その他',
+    ],
+
+    // 「ドンシャリ」選択時の詳細選択肢
+    DONSHARI_DETAILS: [
+      'ドンシャリ',
+      '低音寄りのドンシャリ',
+      '高音寄りのドンシャリ',
     ],
 
     // 定性評価プルダウン選択肢
@@ -46,6 +56,13 @@
       '普通',
       '良い',
       '素晴らしい',
+    ],
+
+    // 遮音性と装着感の二択評価選択肢（未選択・既存データ互換のため指定なしを含む）
+    FIT_ISOLATION_RATINGS: [
+      '指定なし',
+      '良い',
+      '悪い',
     ],
 
     // 定性評価付きレビューセクション定義
@@ -128,6 +145,7 @@
       tags: '',
       rawMemo: '',
       soundSignature: '指定なし',
+      soundSignatureDetail: 'ドンシャリ',
       soundSignatureCustom: '',
       basicPerformanceRating: '指定なし',
       basicPerformanceText: '',
@@ -144,8 +162,10 @@
       trebleText: '',
       soundstageRating: '指定なし',
       soundstageText: '',
+      fitAndIsolationRating: '指定なし',
       fitAndIsolation: '',
       comparison: '',
+      comparisonItems: [{ model: '', note: '' }],
       drivingAndNotes: '',
       summary: '',
       xShortPost: '',

@@ -237,6 +237,13 @@
                 </label>
                 <select id="fieldSoundSignature" name="soundSignature" class="compact-select"></select>
               </div>
+              <select
+                id="fieldSoundSignatureDetail"
+                name="soundSignatureDetail"
+                class="signature-detail-select"
+                aria-label="ドンシャリの詳細傾向"
+                hidden
+              ></select>
               <input
                 type="text"
                 id="fieldSoundSignatureCustom"
@@ -388,7 +395,15 @@
 
             <!-- 10. 遮音性と装着感 -->
             <div class="review-block">
-              <label for="fieldFitAndIsolation" class="review-label">10. 遮音性と装着感</label>
+              <div class="review-block-head">
+                <label for="fieldFitAndIsolation" class="review-label">10. 遮音性と装着感</label>
+                <select
+                  id="fieldFitAndIsolationRating"
+                  name="fitAndIsolationRating"
+                  class="compact-select"
+                  aria-label="遮音性と装着感の評価"
+                ></select>
+              </div>
               <textarea
                 id="fieldFitAndIsolation"
                 name="fitAndIsolation"
@@ -399,13 +414,19 @@
 
             <!-- 11. 比較試聴・他機種との違い -->
             <div class="review-block">
-              <label for="fieldComparison" class="review-label">11. 比較試聴・他機種との違い</label>
-              <textarea
-                id="fieldComparison"
-                name="comparison"
-                rows="3"
-                placeholder="比較試聴機種との音質・定位・装着感などの違い"
-              ></textarea>
+              <div class="review-block-head">
+                <span class="review-label">11. 比較試聴・他機種との違い</span>
+                <button
+                  type="button"
+                  id="addComparisonItemBtn"
+                  class="outline secondary btn-xs"
+                >
+                  ＋ 比較機種を追加
+                </button>
+              </div>
+              <div id="comparisonItemsList" class="comparison-items-list">
+                <!-- JSで比較機種ごとの入力セットを描画 -->
+              </div>
             </div>
 
             <!-- 12. 駆動・その他メモ -->

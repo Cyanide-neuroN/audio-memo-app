@@ -131,6 +131,9 @@
     if (memo.soundSignature === 'その他') {
       return trimText(memo.soundSignatureCustom);
     }
+    if (memo.soundSignature === 'ドンシャリ') {
+      return trimText(memo.soundSignatureDetail) || 'ドンシャリ';
+    }
     return trimText(memo.soundSignature);
   }
 
@@ -141,6 +144,33 @@
     if (cleanRating && cleanText) return `${cleanRating}。${cleanText}`;
     if (cleanRating) return `${cleanRating}。`;
     return cleanText;
+  }
+
+  /**
+   * 入力済みの比較項目配列を返す（旧 comparison 文字列のみの未正規化データにも対応）
+   */
+  function getFilledComparisonItems(memo) {
+    if (!memo) return [];
+    if (Array.isArray(memo.comparisonItems)) {
+      const filled = [];
+      for (const item of memo.comparisonItems) {
+        if (!item || typeof item !== 'object') continue;
+        const model = trimText(item.model);
+        const note = trimText(item.note);
+        if (model || note) {
+          filled.push({ model: model, note: note });
+        }
+      }
+      if (filled.length > 0) {
+        return filled;
+      }
+    }
+
+    const legacy = trimText(memo.comparison);
+    if (legacy) {
+      return [{ model: '', note: legacy }];
+    }
+    return [];
   }
 
   /**
@@ -191,14 +221,24 @@
       }
     }
 
-    const fit = trimText(memo.fitAndIsolation);
+    const fit = formatRatedBody(memo.fitAndIsolationRating, memo.fitAndIsolation);
     if (fit) {
       sections.push(`遮音性と装着感：\n${fit}`);
     }
 
-    const comparison = trimText(memo.comparison);
-    if (comparison) {
-      sections.push(`他機種との比較：\n${comparison}`);
+    const compItems = getFilledComparisonItems(memo);
+    if (compItems.length > 0) {
+      compItems.forEach(function (item, idx) {
+        let block = '';
+        if (item.model && item.note) {
+          block = `【${item.model}】\n${item.note}`;
+        } else if (item.model) {
+          block = `【${item.model}】`;
+        } else {
+          block = item.note;
+        }
+        sections.push(idx === 0 ? `他機種との比較：\n${block}` : block);
+      });
     }
 
     const driving = trimText(memo.drivingAndNotes);
@@ -265,14 +305,27 @@
       }
     }
 
-    const fit = trimText(memo.fitAndIsolation);
+    const fit = formatRatedBody(memo.fitAndIsolationRating, memo.fitAndIsolation);
     if (fit) {
       blocks.push(`## 遮音性と装着感\n${fit}`);
     }
 
-    const comparison = trimText(memo.comparison);
-    if (comparison) {
-      blocks.push(`## 他機種との比較\n${comparison}`);
+    const compItems = getFilledComparisonItems(memo);
+    if (compItems.length > 0) {
+      if (compItems.length === 1 && !compItems[0].model) {
+        blocks.push(`## 他機種との比較\n${compItems[0].note}`);
+      } else {
+        const subBlocks = compItems.map(function (item) {
+          if (item.model && item.note) {
+            return `### ${item.model}\n${item.note}`;
+          }
+          if (item.model) {
+            return `### ${item.model}`;
+          }
+          return item.note;
+        });
+        blocks.push(`## 他機種との比較\n\n${subBlocks.join('\n\n')}`);
+      }
     }
 
     const driving = trimText(memo.drivingAndNotes);
