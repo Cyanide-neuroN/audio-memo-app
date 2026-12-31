@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>オーディオ試聴メモ＆レビュー清書</title>
+  <link rel="icon" href="data:," />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-mode="normal">
+  <!-- 常時表示ヘッダーバー -->
+  <header class="app-topbar">
+    <div class="topbar-left">
+      <h1 class="app-title">オーディオ試聴メモ</h1>
+      <button
+        type="button"
+        id="modeToggleBtn"
+        class="outline secondary btn-sm"
+        title="通常モードと執筆モードを切り替えます"
+      >
+        執筆モードへ切替
+      </button>
+      <button
+        type="button"
+        id="newMemoBtn"
+        class="outline btn-sm"
+      >
+        ＋ 新規メモ
+      </button>
+      <div class="backup-controls">
+        <button
+          type="button"
+          id="exportJsonBtn"
+          class="outline secondary btn-sm"
+          title="全データをJSONファイルに書き出します"
+        >
+          JSON書出
+        </button>
+        <button
+          type="button"
+          id="importJsonBtn"
+          class="outline secondary btn-sm"
+          title="JSONファイルから全データを読み込みます"
+        >
+          JSON読込
+        </button>
+        <input
+          type="file"
+          id="importFileInput"
+          accept=".json,application/json"
+          hidden
+        />
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <span id="saveStatusBadge" class="status-badge status-saved" aria-live="polite">
+        新規作成中
+      </span>
+      <button
+        type="button"
+        id="saveMemoBtn"
+        class="btn-sm"
+      >
+        保存
+      </button>
+      <button
+        type="button"
+        id="openOutputBtn"
+        class="contrast btn-sm"
+      >
+        出力エリアを開く
+      </button>
+    </div>
+  </header>
+
+  <!-- 下書き復元バナー（必要時のみ表示） -->
+  <div id="draftBanner" class="draft-banner" hidden>
+    <span>前回の未保存の下書きを復元しました。「保存」を押すと一覧へ確定保存されます。</span>
+    <button type="button" id="discardDraftBtn" class="outline secondary btn-xs">
+      下書きを破棄
+    </button>
+  </div>
+
+  <!-- メインレイアウト -->
+  <div class="app-layout">
+    <!-- 左サイドバー：保存済み一覧・検索（執筆モードでは非表示） -->
+    <aside class="memo-sidebar" aria-label="保存済みメモ一覧">
+      <div class="sidebar-search">
+        <input
+          type="search"
+          id="searchInput"
+          placeholder="キーワード検索（機種名・比較・メモ・清書・タグ・X短文）"
+          aria-label="キーワード検索"
+        />
+        <div class="sidebar-filter-row">
+          <select id="categoryFilter" aria-label="カテゴリ絞り込み">
+            <option value="">すべてのカテゴリ</option>
+          </select>
+          <span id="memoCountLabel" class="memo-count">0件</span>
+        </div>
+      </div>
+
+      <ul id="memoList" class="memo-list" role="list">
+        <!-- JSで一覧描画 -->
+      </ul>
+      <p id="emptyListMessage" class="empty-list-message" hidden>
+        該当するメモがありません。
+      </p>
+    </aside>
+
+    <!-- 右メインエリア（執筆モードでは全幅表示） -->
+    <main class="editor-main">
+      <form id="memoForm" novalidate>
+        <!-- 管理・環境情報（画面上部にコンパクト配置） -->
+        <section class="card meta-card">
+          <div class="meta-header">
+            <h2 class="section-heading">管理・環境情報</h2>
+            <div class="meta-header-actions">
+              <button
+                type="button"
+                id="toggleMetaBtn"
+                class="outline secondary btn-xs"
+                aria-expanded="true"
+                aria-controls="metaFieldsContainer"
+              >
+                折りたたむ
+              </button>
+              <button
+                type="button"
+                id="deleteMemoBtn"
+                class="outline btn-xs btn-danger"
+                hidden
+              >
+                このメモを削除
+              </button>
+            </div>
+          </div>
+
+          <div id="metaFieldsContainer" class="meta-grid">
+            <label class="field-compact field-date">
+              <span>日付</span>
+              <input type="date" id="fieldDate" name="date" />
+            </label>
+
+            <label class="field-compact field-model">
+              <span>機種名 <strong class="required-mark">*必須</strong></span>
+              <input
+                type="text"
+                id="fieldModelName"
+                name="modelName"
+                placeholder="例：WF-1000XM5 / HD 650"
+                required
+              />
+            </label>
+
+            <label class="field-compact field-category">
+              <span>カテゴリ</span>
+              <select id="fieldCategory" name="category"></select>
+            </label>
+
+            <label class="field-compact field-env">
+              <span>試聴環境（任意）</span>
+              <input
+                type="text"
+                id="fieldEnvironment"
+                name="environment"
+                placeholder="使用DAP、アンプ、接続方法、イヤーピース等"
+              />
+            </label>
+
+            <label class="field-compact field-tracks">
+              <span>試聴曲（任意）</span>
+              <input
+                type="text"
+                id="fieldTracks"
+                name="tracks"
+                placeholder="試聴に使用した楽曲・アーティスト等"
+              />
+            </label>
+
+            <label class="field-compact field-compared">
+              <span>比較試聴機種（任意）</span>
+              <input
+                type="text"
+                id="fieldComparedModels"
+                name="comparedModels"
+                placeholder="複数ある場合はカンマ区切り等で入力"
+              />
+            </label>
+
+            <label class="field-compact field-tags">
+              <span>タグ（カンマ区切り）</span>
+              <input
+                type="text"
+                id="fieldTags"
+                name="tags"
+                placeholder="例：WF-1000XM5, ワイヤレス, 試聴レビュー"
+              />
+            </label>
+          </div>
+        </section>
+
+        <!-- ワークスペース（通常モード：縦並び / 執筆モード：左に生メモ、右に清書） -->
+        <div class="editor-workspace">
+          <!-- 試聴時の生メモ（出力対象外） -->
+          <section class="card raw-memo-pane">
+            <div class="pane-header">
+              <h2 class="section-heading">試聴メモ（生メモ）</h2>
+              <span class="badge-muted">出力対象外</span>
+            </div>
+            <textarea
+              id="fieldRawMemo"
+              name="rawMemo"
+              class="raw-memo-textarea"
+              rows="12"
+              placeholder="試聴中の気づきを箇条書き・殴り書きで自由にメモできます（コピー出力には含まれません）"
+            ></textarea>
+          </section>
+
+          <!-- レビュー清書セクション -->
+          <section class="card review-pane">
+            <div class="pane-header">
+              <h2 class="section-heading">レビュー清書セクション</h2>
+              <span class="pane-hint">未入力の項目はコピー時に自動除外されます</span>
+            </div>
+
+            <!-- 1. 音の傾向 -->
+            <div class="review-block">
+              <div class="review-block-head">
+                <label for="fieldSoundSignature" class="review-label">
+                  1. 音の傾向
+                </label>
+                <select id="fieldSoundSignature" name="soundSignature" class="compact-select"></select>
+              </div>
+              <input
+                type="text"
+                id="fieldSoundSignatureCustom"
+                name="soundSignatureCustom"
+                class="signature-custom-input"
+                placeholder="音の傾向を自由入力（例：弱ドンシャリ、ウォーム寄りフラット）"
+                hidden
+              />
+            </div>
+
+            <!-- 2. 基本性能 -->
+            <div class="review-block">
+              <div class="review-block-head">
+                <label for="fieldBasicPerformanceText" class="review-label">2. 基本性能</label>
+                <select
+                  id="fieldBasicPerformanceRating"
+                  name="basicPerformanceRating"
+                  class="rating-select compact-select"
+                  aria-label="基本性能の定性評価"
+                ></select>
+              </div>
+              <textarea
+                id="fieldBasicPerformanceText"
+                name="basicPerformanceText"
+                rows="3"
+                placeholder="基本性能の要旨、全体的な完成度や実力など"
+              ></textarea>
+            </div>
+
+            <!-- 3. 導入 -->
+            <div class="review-block">
+              <label for="fieldIntro" class="review-label">3. 導入</label>
+              <textarea
+                id="fieldIntro"
+                name="intro"
+                rows="4"
+                placeholder="機種の背景、試聴のきっかけ、評価観点など"
+              ></textarea>
+            </div>
+
+            <!-- 4〜9. 定性評価付きセクション -->
+            <div class="review-block">
+              <div class="review-block-head">
+                <label for="fieldResolutionText" class="review-label">4. 解像度</label>
+                <select
+                  id="fieldResolutionRating"
+                  name="resolutionRating"
+                  class="rating-select compact-select"
+                  aria-label="解像度の定性評価"
+                ></select>
+              </div>
+              <textarea
+                id="fieldResolutionText"
+                name="resolutionText"
+                rows="3"
+                placeholder="細部の描写力、輪郭の明瞭さなど"
+              ></textarea>
+            </div>
+
+            <div class="review-block">
+              <div class="review-block-head">
+                <label for="fieldSeparationText" class="review-label">5. 分解能</label>
+                <select
+                  id="fieldSeparationRating"
+                  name="separationRating"
+                  class="rating-select compact-select"
+                  aria-label="分解能の定性評価"
+                ></select>
+              </div>
+              <textarea
+                id="fieldSeparationText"
+                name="separationText"
+                rows="3"
+                placeholder="音の分離感、複数楽器の聞き分けやすさなど"
+              ></textarea>
+            </div>
+
+            <div class="review-block">
+              <div class="review-block-head">
+                <label for="fieldBassText" class="review-label">6. 低音域</label>
+                <select
+                  id="fieldBassRating"
+                  name="bassRating"
+                  class="rating-select compact-select"
+                  aria-label="低音域の定性評価"
+                ></select>
+              </div>
+              <textarea
+                id="fieldBassText"
+                name="bassText"
+                rows="3"
+                placeholder="量感、アタック、リリース、ローエンドの伸び、ボワ付きなど"
+              ></textarea>
+            </div>
+
+            <div class="review-block">
+              <div class="review-block-head">
+                <label for="fieldMidText" class="review-label">7. 中音域</label>
+                <select
+                  id="fieldMidRating"
+                  name="midRating"
+                  class="rating-select compact-select"
+                  aria-label="中音域の定性評価"
+                ></select>
+              </div>
+              <textarea
+                id="fieldMidText"
+                name="midText"
+                rows="3"
+                placeholder="癖、質感、声・楽器の表現力、音楽性とモニター適性など"
+              ></textarea>
+            </div>
+
+            <div class="review-block">
+              <div class="review-block-head">
+                <label for="fieldTrebleText" class="review-label">8. 高音域</label>
+                <select
+                  id="fieldTrebleRating"
+                  name="trebleRating"
+                  class="rating-select compact-select"
+                  aria-label="高音域の定性評価"
+                ></select>
+              </div>
+              <textarea
+                id="fieldTrebleText"
+                name="trebleText"
+                rows="3"
+                placeholder="サ行の刺さり、アタック、鋭さ、響き・抜け、残響感など"
+              ></textarea>
+            </div>
+
+            <div class="review-block">
+              <div class="review-block-head">
+                <label for="fieldSoundstageText" class="review-label">9. 音場感</label>
+                <select
+                  id="fieldSoundstageRating"
+                  name="soundstageRating"
+                  class="rating-select compact-select"
+                  aria-label="音場感の定性評価"
+                ></select>
+              </div>
+              <textarea
+                id="fieldSoundstageText"
+                name="soundstageText"
+                rows="3"
+                placeholder="広さ、定位の正確さ、距離感、立体感・上下表現、演出の傾向など"
+              ></textarea>
+            </div>
+
+            <!-- 10. 遮音性と装着感 -->
+            <div class="review-block">
+              <label for="fieldFitAndIsolation" class="review-label">10. 遮音性と装着感</label>
+              <textarea
+                id="fieldFitAndIsolation"
+                name="fitAndIsolation"
+                rows="3"
+                placeholder="遮音性、筐体の収まり、純正・社外イヤーピース相性など"
+              ></textarea>
+            </div>
+
+            <!-- 11. 比較試聴・他機種との違い -->
+            <div class="review-block">
+              <label for="fieldComparison" class="review-label">11. 比較試聴・他機種との違い</label>
+              <textarea
+                id="fieldComparison"
+                name="comparison"
+                rows="3"
+                placeholder="比較試聴機種との音質・定位・装着感などの違い"
+              ></textarea>
+            </div>
+
+            <!-- 12. 駆動・その他メモ -->
+            <div class="review-block">
+              <label for="fieldDrivingAndNotes" class="review-label">12. 駆動・その他メモ</label>
+              <textarea
+                id="fieldDrivingAndNotes"
+                name="drivingAndNotes"
+                rows="3"
+                placeholder="音量の取りやすさ、ホワイトノイズ、アンプ相性、補足など"
+              ></textarea>
+            </div>
+
+            <!-- 13. 総評 -->
+            <div class="review-block">
+              <label for="fieldSummary" class="review-label">13. 総評</label>
+              <textarea
+                id="fieldSummary"
+                name="summary"
+                rows="4"
+                placeholder="全体のまとめ、おすすめできる人や総括など"
+              ></textarea>
+            </div>
+          </section>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <!-- 出力エリアモーダル -->
+  <dialog id="outputModal" class="output-modal">
+    <article class="output-modal-article">
+      <header class="output-modal-header">
+        <div>
+          <h2 class="output-modal-title">整形出力・コピー</h2>
+          <p class="output-modal-subtitle" id="outputModalModelName">機種名未入力</p>
+        </div>
+        <button
+          type="button"
+          id="closeOutputBtn"
+          aria-label="出力エリアを閉じる"
+          class="close"
+        ></button>
+      </header>
+
+      <!-- 共通オプション＆タブ -->
+      <div class="output-controls">
+        <div class="output-options">
+          <label class="checkbox-label">
+            <input type="checkbox" id="optIncludeMeta" />
+            <span>試聴環境・比較機種をコピーに含める</span>
+          </label>
+          <label class="checkbox-label" id="optHashtagsWrapper">
+            <input type="checkbox" id="optIncludeHashtags" />
+            <span>ハッシュタグを付ける（X用）</span>
+          </label>
+        </div>
+
+        <div class="output-tabs" role="tablist" aria-label="出力形式切替">
+          <button
+            type="button"
+            class="tab-btn active"
+            role="tab"
+            aria-selected="true"
+            data-tab="x"
+          >
+            X用
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            data-tab="plain"
+          >
+            プレーンテキスト用
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            data-tab="blog"
+          >
+            ブログ用（Markdown）
+          </button>
+        </div>
+      </div>
+
+      <!-- タブ1：X用 -->
+      <div id="tabPanelX" class="tab-panel" role="tabpanel">
+        <!-- X用：短文投稿 -->
+        <section class="output-subsection">
+          <div class="subsection-head">
+            <h3>X用：短文投稿</h3>
+            <button
+              type="button"
+              id="importSummaryToXBtn"
+              class="outline secondary btn-xs"
+            >
+              総評から取り込む
+            </button>
+          </div>
+
+          <textarea
+            id="fieldXShortPost"
+            name="xShortPost"
+            rows="4"
+            placeholder="X向けの短文レビューを入力（メモごとに保存・検索・エクスポートされます）"
+          ></textarea>
+
+          <div id="xShortHashtagPreview" class="hashtag-preview" hidden></div>
+
+          <div class="x-short-footer">
+            <div id="xShortCounter" class="char-counter" aria-live="polite">
+              残り 280 / 280
+            </div>
+            <div class="action-buttons">
+              <button type="button" id="copyXShortBtn" class="outline btn-sm">
+                短文をコピー
+              </button>
+              <button type="button" id="openXIntentBtn" class="btn-sm">
+                Xで投稿画面を開く
+              </button>
+            </div>
+          </div>
+          <p id="xShortOverWarning" class="warning-text" hidden>
+            文字数上限を超えています。上限内に収まるよう調整してください（自動で切り詰めは行いません）。
+          </p>
+        </section>
+
+        <hr />
+
+        <!-- X用：スレッド投稿 -->
+        <section class="output-subsection">
+          <div class="subsection-head">
+            <h3>X用：スレッド投稿（自動分割）</h3>
+            <span id="xThreadSummary" class="badge-muted">0件</span>
+          </div>
+          <p class="helper-text">
+            清書全文（プレーンテキスト用と同じ内容）を上限内に収まるよう自動分割します。ハッシュタグON時は1投稿目の末尾に付与されます。
+          </p>
+          <div id="xThreadList" class="thread-list">
+            <!-- JSでスレッドカードを描画 -->
+          </div>
+        </section>
+      </div>
+
+      <!-- タブ2：プレーンテキスト用 -->
+      <div id="tabPanelPlain" class="tab-panel" role="tabpanel" hidden>
+        <div class="output-action-bar">
+          <span id="plainCharCount" class="char-counter">文字数：0文字</span>
+          <button type="button" id="copyPlainBtn" class="btn-sm">
+            プレーンテキスト用コピー
+          </button>
+        </div>
+        <pre id="plainPreview" class="output-preview"></pre>
+      </div>
+
+      <!-- タブ3：ブログ用（Markdown） -->
+      <div id="tabPanelBlog" class="tab-panel" role="tabpanel" hidden>
+        <div class="output-action-bar">
+          <span id="blogCharCount" class="char-counter">文字数：0文字</span>
+          <button type="button" id="copyBlogBtn" class="btn-sm">
+            ブログ用コピー（Markdown）
+          </button>
+        </div>
+        <pre id="blogPreview" class="output-preview"></pre>
+      </div>
+    </article>
+  </dialog>
+
+  <!-- トースト通知 -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script defer src="js/config.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/formatter.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
