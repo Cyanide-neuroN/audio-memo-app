@@ -10,6 +10,17 @@
     href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"
   />
   <link rel="stylesheet" href="styles.css" />
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('audio_memo_app_prefs_v1');
+        var prefs = raw ? JSON.parse(raw) : null;
+        if (prefs && prefs.theme === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body data-mode="normal">
   <!-- 常時表示ヘッダーバー -->
@@ -23,6 +34,14 @@
         title="通常モードと執筆モードを切り替えます"
       >
         執筆モードへ切替
+      </button>
+      <button
+        type="button"
+        id="themeToggleBtn"
+        class="outline secondary btn-sm"
+        title="ライトモードとダークモードを切り替えます"
+      >
+        ダークモード
       </button>
       <button
         type="button"
@@ -163,35 +182,83 @@
               <select id="fieldCategory" name="category"></select>
             </label>
 
-            <label class="field-compact field-env">
-              <span>試聴環境（任意）</span>
+            <div class="field-compact field-env">
+              <div class="field-label-row">
+                <label for="fieldEnvironment" class="field-label-text">試聴環境（任意）</label>
+                <div class="preset-controls">
+                  <select
+                    id="envPresetSelect"
+                    class="preset-select"
+                    aria-label="試聴環境プリセット・履歴から選択"
+                  ></select>
+                  <button
+                    type="button"
+                    id="addEnvPresetBtn"
+                    class="outline secondary btn-xxs"
+                    title="現在の試聴環境をプリセットとして登録"
+                  >
+                    ＋登録
+                  </button>
+                  <button
+                    type="button"
+                    id="delEnvPresetBtn"
+                    class="outline btn-xxs btn-danger"
+                    title="選択中のプリセットを削除"
+                    hidden
+                  >
+                    削除
+                  </button>
+                </div>
+              </div>
               <input
                 type="text"
                 id="fieldEnvironment"
                 name="environment"
+                list="envHistoryDatalist"
+                autocomplete="off"
                 placeholder="使用DAP、アンプ、接続方法、イヤーピース等"
               />
-            </label>
+              <datalist id="envHistoryDatalist"></datalist>
+            </div>
 
-            <label class="field-compact field-tracks">
-              <span>試聴曲（任意）</span>
+            <div class="field-compact field-tracks">
+              <div class="field-label-row">
+                <label for="fieldTracks" class="field-label-text">試聴曲（任意）</label>
+                <div class="preset-controls">
+                  <select
+                    id="tracksPresetSelect"
+                    class="preset-select"
+                    aria-label="試聴曲プリセット・履歴から選択"
+                  ></select>
+                  <button
+                    type="button"
+                    id="addTracksPresetBtn"
+                    class="outline secondary btn-xxs"
+                    title="現在の試聴曲をプリセットとして登録"
+                  >
+                    ＋登録
+                  </button>
+                  <button
+                    type="button"
+                    id="delTracksPresetBtn"
+                    class="outline btn-xxs btn-danger"
+                    title="選択中のプリセットを削除"
+                    hidden
+                  >
+                    削除
+                  </button>
+                </div>
+              </div>
               <input
                 type="text"
                 id="fieldTracks"
                 name="tracks"
+                list="tracksHistoryDatalist"
+                autocomplete="off"
                 placeholder="試聴に使用した楽曲・アーティスト等"
               />
-            </label>
-
-            <label class="field-compact field-compared">
-              <span>比較試聴機種（任意）</span>
-              <input
-                type="text"
-                id="fieldComparedModels"
-                name="comparedModels"
-                placeholder="複数ある場合はカンマ区切り等で入力"
-              />
-            </label>
+              <datalist id="tracksHistoryDatalist"></datalist>
+            </div>
 
             <label class="field-compact field-tags">
               <span>タグ（カンマ区切り）</span>
@@ -477,7 +544,7 @@
         <div class="output-options">
           <label class="checkbox-label">
             <input type="checkbox" id="optIncludeMeta" />
-            <span>試聴環境・比較機種をコピーに含める</span>
+            <span>試聴環境・試聴曲をコピーに含める</span>
           </label>
           <label class="checkbox-label" id="optHashtagsWrapper">
             <input type="checkbox" id="optIncludeHashtags" />

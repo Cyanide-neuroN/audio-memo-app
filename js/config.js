@@ -16,7 +16,11 @@
       MEMOS: 'audio_memo_app_memos_v1',
       DRAFT: 'audio_memo_app_draft_v1',
       PREFS: 'audio_memo_app_prefs_v1',
+      PRESETS: 'audio_memo_app_presets_v1',
     },
+
+    // 試聴環境・試聴曲の自動記憶（履歴）の上限件数
+    HISTORY_MAX_ITEMS: 30,
 
     // カテゴリ選択肢
     CATEGORIES: [

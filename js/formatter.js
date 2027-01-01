@@ -185,10 +185,8 @@
       const metaLines = [];
       const env = trimText(memo.environment);
       const tracks = trimText(memo.tracks);
-      const compared = trimText(memo.comparedModels);
       if (env) metaLines.push(`試聴環境：${env}`);
       if (tracks) metaLines.push(`試聴曲：${tracks}`);
-      if (compared) metaLines.push(`比較試聴機種：${compared}`);
       if (metaLines.length > 0) {
         sections.push(metaLines.join('\n'));
       }
@@ -273,10 +271,8 @@
     if (includeMeta) {
       const env = trimText(memo.environment);
       const tracks = trimText(memo.tracks);
-      const compared = trimText(memo.comparedModels);
       if (env) metaList.push(`- 試聴環境：${env}`);
       if (tracks) metaList.push(`- 試聴曲：${tracks}`);
-      if (compared) metaList.push(`- 比較試聴機種：${compared}`);
     }
 
     const signature = getSoundSignatureDisplay(memo);

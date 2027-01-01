@@ -15,6 +15,7 @@
     searchQuery: '',
     categoryFilter: '',
     prefs: Storage.loadPrefs(),
+    presetsStore: Storage.loadPresetsStore(),
     copiedThreadSignatures: new Set(),
     draftTimer: null,
   };
@@ -28,7 +29,6 @@
     ['fieldCategory', 'category'],
     ['fieldEnvironment', 'environment'],
     ['fieldTracks', 'tracks'],
-    ['fieldComparedModels', 'comparedModels'],
     ['fieldTags', 'tags'],
     ['fieldRawMemo', 'rawMemo'],
     ['fieldSoundSignature', 'soundSignature'],
@@ -58,6 +58,7 @@
 
   function cacheDom() {
     dom.modeToggleBtn = document.getElementById('modeToggleBtn');
+    dom.themeToggleBtn = document.getElementById('themeToggleBtn');
     dom.newMemoBtn = document.getElementById('newMemoBtn');
     dom.exportJsonBtn = document.getElementById('exportJsonBtn');
     dom.importJsonBtn = document.getElementById('importJsonBtn');
@@ -81,6 +82,26 @@
     dom.deleteMemoBtn = document.getElementById('deleteMemoBtn');
     dom.addComparisonItemBtn = document.getElementById('addComparisonItemBtn');
     dom.comparisonItemsList = document.getElementById('comparisonItemsList');
+
+    // プリセット・履歴コントロール
+    dom.presetUi = {
+      environment: {
+        label: '試聴環境',
+        input: document.getElementById('fieldEnvironment'),
+        select: document.getElementById('envPresetSelect'),
+        addBtn: document.getElementById('addEnvPresetBtn'),
+        delBtn: document.getElementById('delEnvPresetBtn'),
+        datalist: document.getElementById('envHistoryDatalist'),
+      },
+      tracks: {
+        label: '試聴曲',
+        input: document.getElementById('fieldTracks'),
+        select: document.getElementById('tracksPresetSelect'),
+        addBtn: document.getElementById('addTracksPresetBtn'),
+        delBtn: document.getElementById('delTracksPresetBtn'),
+        datalist: document.getElementById('tracksHistoryDatalist'),
+      },
+    };
 
     dom.fields = {};
     FORM_FIELD_MAP.forEach(function (pair) {
@@ -229,6 +250,198 @@
     Storage.savePrefs(state.prefs);
   }
 
+  function applyTheme(theme) {
+    const normalizedTheme = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', normalizedTheme);
+    dom.themeToggleBtn.textContent =
+      normalizedTheme === 'dark' ? 'ライトモード' : 'ダークモード';
+    state.prefs.theme = normalizedTheme;
+    Storage.savePrefs(state.prefs);
+  }
+
+  function truncateOptionLabel(text, maxLen) {
+    if (text.length <= maxLen) return text;
+    return text.slice(0, maxLen) + '…';
+  }
+
+  function seedHistoryFromMemos() {
+    const sorted = sortMemos(state.memos);
+    const maxHistory = CONFIG.HISTORY_MAX_ITEMS || 30;
+    let changed = false;
+
+    ['environment', 'tracks'].forEach(function (kind) {
+      const bucket = state.presetsStore[kind];
+      const existing = new Set(bucket.history);
+      for (let i = 0; i < sorted.length; i++) {
+        const val = String(sorted[i][kind] || '').trim();
+        if (!val || existing.has(val)) continue;
+        if (bucket.history.length >= maxHistory) break;
+        bucket.history.push(val);
+        existing.add(val);
+        changed = true;
+      }
+    });
+
+    if (changed) {
+      Storage.savePresetsStore(state.presetsStore);
+    }
+  }
+
+  function recordFieldHistory(kind, rawValue) {
+    const val = String(rawValue || '').trim();
+    if (!val || !state.presetsStore[kind]) return;
+    const maxHistory = CONFIG.HISTORY_MAX_ITEMS || 30;
+    const list = state.presetsStore[kind].history.filter(function (item) {
+      return item !== val;
+    });
+    list.unshift(val);
+    state.presetsStore[kind].history = list.slice(0, maxHistory);
+  }
+
+  function updatePresetDeleteButton(kind) {
+    const ui = dom.presetUi[kind];
+    if (!ui) return;
+    ui.delBtn.hidden = !ui.select.value.startsWith('preset::');
+  }
+
+  function renderPresetControls(kind, preferredPresetValue) {
+    const ui = dom.presetUi[kind];
+    const bucket = state.presetsStore[kind];
+    if (!ui || !bucket) return;
+
+    const prevValue =
+      preferredPresetValue !== undefined
+        ? preferredPresetValue
+          ? 'preset::' + preferredPresetValue
+          : ''
+        : ui.select.value;
+
+    // 1. datalist（プリセット優先＋過去履歴を重複除外で補完候補に提供）
+    ui.datalist.innerHTML = '';
+    const seen = new Set();
+    bucket.presets.concat(bucket.history).forEach(function (val) {
+      if (!val || seen.has(val)) return;
+      seen.add(val);
+      const opt = document.createElement('option');
+      opt.value = val;
+      ui.datalist.appendChild(opt);
+    });
+
+    // 2. select（登録プリセット＋最近の入力履歴）
+    ui.select.innerHTML = '';
+    const placeholderOpt = document.createElement('option');
+    placeholderOpt.value = '';
+    placeholderOpt.textContent =
+      bucket.presets.length > 0 || bucket.history.length > 0
+        ? 'プリセット／履歴...'
+        : 'プリセット未登録';
+    ui.select.appendChild(placeholderOpt);
+
+    if (bucket.presets.length > 0) {
+      const presetGroup = document.createElement('optgroup');
+      presetGroup.label = '登録プリセット';
+      bucket.presets.forEach(function (val) {
+        const opt = document.createElement('option');
+        opt.value = 'preset::' + val;
+        opt.textContent = '★ ' + truncateOptionLabel(val, 36);
+        presetGroup.appendChild(opt);
+      });
+      ui.select.appendChild(presetGroup);
+    }
+
+    const presetSet = new Set(bucket.presets);
+    const historyOnly = bucket.history.filter(function (val) {
+      return !presetSet.has(val);
+    });
+    if (historyOnly.length > 0) {
+      const histGroup = document.createElement('optgroup');
+      histGroup.label = '最近の入力履歴';
+      historyOnly.forEach(function (val) {
+        const opt = document.createElement('option');
+        opt.value = 'history::' + val;
+        opt.textContent = truncateOptionLabel(val, 38);
+        histGroup.appendChild(opt);
+      });
+      ui.select.appendChild(histGroup);
+    }
+
+    // 以前の選択値が残っていれば復元
+    const validValues = Array.from(ui.select.options).map(function (o) {
+      return o.value;
+    });
+    ui.select.value = validValues.includes(prevValue) ? prevValue : '';
+    updatePresetDeleteButton(kind);
+  }
+
+  function renderAllPresetControls() {
+    renderPresetControls('environment', '');
+    renderPresetControls('tracks', '');
+  }
+
+  function handlePresetSelectChange(kind) {
+    const ui = dom.presetUi[kind];
+    if (!ui) return;
+    const raw = ui.select.value;
+    updatePresetDeleteButton(kind);
+    if (!raw) return;
+
+    const value = raw.startsWith('preset::')
+      ? raw.slice('preset::'.length)
+      : raw.startsWith('history::')
+        ? raw.slice('history::'.length)
+        : raw;
+
+    // 案A：選択したプリセット／履歴で入力欄を置き換える
+    ui.input.value = value;
+    handleFormInput();
+  }
+
+  function handleAddPreset(kind) {
+    const ui = dom.presetUi[kind];
+    const bucket = state.presetsStore[kind];
+    if (!ui || !bucket) return;
+
+    const val = String(ui.input.value || '').trim();
+    if (!val) {
+      showToast(`${ui.label}を入力してからプリセット登録してください。`, 'error');
+      ui.input.focus();
+      return;
+    }
+
+    if (bucket.presets.includes(val)) {
+      renderPresetControls(kind, val);
+      showToast(`その${ui.label}はすでにプリセット登録済みです。`);
+      return;
+    }
+
+    bucket.presets.unshift(val);
+    Storage.savePresetsStore(state.presetsStore);
+    renderPresetControls(kind, val);
+    showToast(`${ui.label}をプリセットに登録しました。`, 'success');
+  }
+
+  function handleDeletePreset(kind) {
+    const ui = dom.presetUi[kind];
+    const bucket = state.presetsStore[kind];
+    if (!ui || !bucket) return;
+
+    const raw = ui.select.value;
+    if (!raw.startsWith('preset::')) return;
+    const target = raw.slice('preset::'.length);
+
+    const ok = global.confirm(
+      `プリセット「${target}」を削除しますか？`
+    );
+    if (!ok) return;
+
+    bucket.presets = bucket.presets.filter(function (item) {
+      return item !== target;
+    });
+    Storage.savePresetsStore(state.presetsStore);
+    renderPresetControls(kind, '');
+    showToast(`${ui.label}プリセットを削除しました。`, 'success');
+  }
+
   function updateSoundSignatureSubControls() {
     const val = dom.fields.fieldSoundSignature.value;
     dom.fields.fieldSoundSignatureDetail.hidden = val !== 'ドンシャリ';
@@ -331,6 +544,7 @@
     });
     updateSoundSignatureSubControls();
     renderComparisonItems();
+    renderAllPresetControls();
     state.copiedThreadSignatures.clear();
     updateSaveStatusUI();
     renderMemoList();
@@ -577,6 +791,14 @@
       state.draftTimer = null;
     }
     Storage.clearDraft();
+
+    // 試聴環境・試聴曲の入力履歴を自動記憶
+    recordFieldHistory('environment', state.currentMemo.environment);
+    recordFieldHistory('tracks', state.currentMemo.tracks);
+    Storage.savePresetsStore(state.presetsStore);
+    renderPresetControls('environment');
+    renderPresetControls('tracks');
+
     state.isDirty = false;
     state.isRestoredDraft = false;
     updateSaveStatusUI();
@@ -643,7 +865,7 @@
   }
 
   function handleExportJson() {
-    const json = Storage.buildExportJson(state.memos);
+    const json = Storage.buildExportJson(state.memos, state.presetsStore);
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -654,7 +876,7 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast(`全${state.memos.length}件をJSON書き出ししました。`, 'success');
+    showToast(`全${state.memos.length}件（プリセット含む）をJSON書き出ししました。`, 'success');
   }
 
   function handleImportFile(file) {
@@ -662,7 +884,8 @@
     const reader = new FileReader();
     reader.onload = function (e) {
       try {
-        const imported = Storage.parseImportJson(String(e.target.result || ''));
+        const bundle = Storage.parseImportBundle(String(e.target.result || ''));
+        const imported = bundle.memos;
         const ok = global.confirm(
           `読み込んだ ${imported.length} 件のデータで、現在の保存済みメモ（${state.memos.length} 件）を置き換えますか？`
         );
@@ -670,6 +893,14 @@
 
         state.memos = imported;
         Storage.saveMemos(state.memos);
+
+        if (bundle.presets) {
+          state.presetsStore = bundle.presets;
+          Storage.savePresetsStore(state.presetsStore);
+        }
+        seedHistoryFromMemos();
+        renderAllPresetControls();
+
         Storage.clearDraft();
         state.isDirty = false;
         state.isRestoredDraft = false;
@@ -906,6 +1137,12 @@
       applyMode(next);
     });
 
+    // ダーク／ライトモード切替
+    dom.themeToggleBtn.addEventListener('click', function () {
+      const current = document.documentElement.getAttribute('data-theme');
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    });
+
     // 保存・新規・削除・下書き破棄
     dom.saveMemoBtn.addEventListener('click', handleSaveMemo);
     dom.newMemoBtn.addEventListener('click', handleNewMemo);
@@ -931,6 +1168,20 @@
       if (!el) return;
       const evt = el.tagName === 'SELECT' ? 'change' : 'input';
       el.addEventListener(evt, handleFormInput);
+    });
+
+    // 試聴環境・試聴曲のプリセット・履歴操作
+    ['environment', 'tracks'].forEach(function (kind) {
+      const ui = dom.presetUi[kind];
+      ui.select.addEventListener('change', function () {
+        handlePresetSelectChange(kind);
+      });
+      ui.addBtn.addEventListener('click', function () {
+        handleAddPreset(kind);
+      });
+      ui.delBtn.addEventListener('click', function () {
+        handleDeletePreset(kind);
+      });
     });
 
     // 比較機種の追加ボタン
@@ -1076,12 +1327,16 @@
 
     // 設定を反映
     applyMode(state.prefs.mode);
+    applyTheme(state.prefs.theme);
     dom.optIncludeMeta.checked = Boolean(state.prefs.includeMeta);
     dom.optIncludeHashtags.checked = Boolean(state.prefs.includeHashtags);
     setActiveOutputTab(state.prefs.activeTab);
 
     // データ読込
     state.memos = Storage.loadMemos();
+    seedHistoryFromMemos();
+    renderAllPresetControls();
+
     const draft = Storage.loadDraft();
 
     if (draft && draft.data) {

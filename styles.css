@@ -1,18 +1,74 @@
 :root {
   --app-bg: #f6f7f9;
   --app-surface: #ffffff;
+  --app-surface-subtle: #f8fafc;
+  --app-surface-hover: #f1f5f9;
   --app-border: #dfe3e8;
+  --app-border-subtle: #eef2f6;
+  --app-border-dashed: #cbd5e1;
+  --app-hover-border: #93c5fd;
   --app-text: #1f2937;
+  --app-text-strong: #1e293b;
+  --app-text-label: #334155;
   --app-muted: #64748b;
   --app-accent: #1d4ed8;
   --app-accent-soft: #eff6ff;
+  --app-pill-bg: #e2e8f0;
+  --app-pill-text: #334155;
+  --app-badge-muted-bg: #f1f5f9;
+  --app-badge-muted-text: #475569;
   --app-danger: #dc2626;
   --app-danger-soft: #fef2f2;
+  --app-danger-border: #fecaca;
   --app-success: #15803d;
   --app-success-soft: #f0fdf4;
+  --app-copied-bg: #f7fee7;
+  --app-copied-head-bg: #ecfdf5;
+  --app-copied-border: #86efac;
   --app-warn: #b45309;
   --app-warn-soft: #fffbeb;
+  --app-warn-border: #fcd34d;
+  --app-warn-text: #92400e;
+  --app-toast-bg: #1e293b;
+  --app-toast-text: #ffffff;
+  --app-modal-backdrop: rgba(15, 23, 42, 0.5);
   --topbar-height: 60px;
+}
+
+html[data-theme="dark"] {
+  --app-bg: #0f172a;
+  --app-surface: #1e293b;
+  --app-surface-subtle: #162032;
+  --app-surface-hover: #273549;
+  --app-border: #334155;
+  --app-border-subtle: #283548;
+  --app-border-dashed: #475569;
+  --app-hover-border: #60a5fa;
+  --app-text: #e2e8f0;
+  --app-text-strong: #f1f5f9;
+  --app-text-label: #cbd5e1;
+  --app-muted: #94a3b8;
+  --app-accent: #60a5fa;
+  --app-accent-soft: #172554;
+  --app-pill-bg: #334155;
+  --app-pill-text: #e2e8f0;
+  --app-badge-muted-bg: #334155;
+  --app-badge-muted-text: #cbd5e1;
+  --app-danger: #f87171;
+  --app-danger-soft: #450a0a;
+  --app-danger-border: #7f1d1d;
+  --app-success: #4ade80;
+  --app-success-soft: #052e16;
+  --app-copied-bg: #0f291e;
+  --app-copied-head-bg: #064e3b;
+  --app-copied-border: #16a34a;
+  --app-warn: #fbbf24;
+  --app-warn-soft: #451a03;
+  --app-warn-border: #b45309;
+  --app-warn-text: #fde68a;
+  --app-toast-bg: #334155;
+  --app-toast-text: #f8fafc;
+  --app-modal-backdrop: rgba(2, 6, 23, 0.72);
 }
 
 * {
@@ -60,7 +116,7 @@ label {
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
 .topbar-left,
@@ -77,6 +133,7 @@ label {
   font-size: 1.05rem;
   font-weight: 700;
   white-space: nowrap;
+  color: var(--app-text-strong);
 }
 
 .btn-sm {
@@ -89,6 +146,14 @@ label {
 .btn-xs {
   padding: 0.2rem 0.55rem;
   font-size: 0.78rem;
+  margin-bottom: 0;
+  width: auto;
+}
+
+.btn-xxs {
+  padding: 0.12rem 0.45rem;
+  font-size: 0.73rem;
+  line-height: 1.35;
   margin-bottom: 0;
   width: auto;
 }
@@ -127,8 +192,8 @@ label {
 /* 下書き復元バナー */
 .draft-banner {
   background-color: var(--app-warn-soft);
-  border-bottom: 1px solid #fcd34d;
-  color: #92400e;
+  border-bottom: 1px solid var(--app-warn-border);
+  color: var(--app-warn-text);
   padding: 0.5rem 1rem;
   display: flex;
   align-items: center;
@@ -218,8 +283,8 @@ body[data-mode="writing"] .memo-sidebar {
 }
 
 .memo-item:hover {
-  border-color: #93c5fd;
-  background-color: #f8fafc;
+  border-color: var(--app-hover-border);
+  background-color: var(--app-surface-subtle);
 }
 
 .memo-item.active {
@@ -252,8 +317,8 @@ body[data-mode="writing"] .memo-sidebar {
 }
 
 .memo-cat-pill {
-  background-color: #e2e8f0;
-  color: #334155;
+  background-color: var(--app-pill-bg);
+  color: var(--app-pill-text);
   padding: 0.05rem 0.45rem;
   border-radius: 4px;
   font-size: 0.74rem;
@@ -290,14 +355,14 @@ body[data-mode="writing"] .memo-sidebar {
   border-radius: 10px;
   padding: 1rem 1.15rem;
   margin-bottom: 1rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
 .section-heading {
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
-  color: var(--app-text);
+  color: var(--app-text-strong);
 }
 
 /* 管理・環境情報カード */
@@ -331,14 +396,38 @@ body[data-mode="writing"] .memo-sidebar {
   gap: 0.2rem;
 }
 
-.field-compact > span {
+.field-compact > span,
+.field-label-text {
   font-size: 0.8rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--app-text-label);
 }
 
-.field-compact input,
-.field-compact select {
+.field-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.preset-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+}
+
+.preset-select {
+  width: auto;
+  max-width: 200px;
+  padding: 0.14rem 1.7rem 0.14rem 0.45rem;
+  height: auto;
+  font-size: 0.75rem;
+}
+
+.field-compact > input,
+.field-compact > select {
   padding: 0.4rem 0.65rem;
   height: auto;
   font-size: 0.88rem;
@@ -370,12 +459,8 @@ body[data-mode="writing"] .memo-sidebar {
   grid-column: span 6;
 }
 
-.field-compared {
-  grid-column: span 6;
-}
-
 .field-tags {
-  grid-column: span 6;
+  grid-column: span 12;
 }
 
 /* ワークスペース（通常：縦並び / 執筆：左右並び） */
@@ -411,7 +496,7 @@ body[data-mode="writing"] .raw-memo-textarea {
   gap: 0.5rem;
   margin-bottom: 0.75rem;
   padding-bottom: 0.5rem;
-  border-bottom: 1px solid #eef2f6;
+  border-bottom: 1px solid var(--app-border-subtle);
 }
 
 .pane-hint {
@@ -423,8 +508,8 @@ body[data-mode="writing"] .raw-memo-textarea {
   display: inline-block;
   padding: 0.12rem 0.5rem;
   border-radius: 999px;
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--app-badge-muted-bg);
+  color: var(--app-badge-muted-text);
   font-size: 0.76rem;
   font-weight: 600;
 }
@@ -440,7 +525,7 @@ body[data-mode="writing"] .raw-memo-textarea {
   flex-direction: column;
   gap: 0.35rem;
   padding: 0.7rem 0;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--app-border-subtle);
 }
 
 .review-block:last-child {
@@ -458,7 +543,7 @@ body[data-mode="writing"] .raw-memo-textarea {
 .review-label {
   font-weight: 700;
   font-size: 0.92rem;
-  color: #1e293b;
+  color: var(--app-text-strong);
 }
 
 .compact-select {
@@ -492,7 +577,7 @@ body[data-mode="writing"] .raw-memo-textarea {
   flex-direction: column;
   gap: 0.45rem;
   padding: 0.65rem 0.75rem;
-  background-color: #f8fafc;
+  background-color: var(--app-surface-subtle);
   border: 1px solid var(--app-border);
   border-radius: 8px;
 }
@@ -513,7 +598,7 @@ body[data-mode="writing"] .raw-memo-textarea {
 /* 出力モーダル */
 .output-modal {
   padding: 1rem;
-  background-color: rgba(15, 23, 42, 0.5);
+  background-color: var(--app-modal-backdrop);
 }
 
 .output-modal-article {
@@ -526,6 +611,9 @@ body[data-mode="writing"] .raw-memo-textarea {
   gap: 0.85rem;
   overflow-y: auto;
   border-radius: 12px;
+  background-color: var(--app-surface);
+  color: var(--app-text);
+  border: 1px solid var(--app-border);
 }
 
 .output-modal-header {
@@ -542,6 +630,7 @@ body[data-mode="writing"] .raw-memo-textarea {
 .output-modal-title {
   margin: 0;
   font-size: 1.15rem;
+  color: var(--app-text-strong);
 }
 
 .output-modal-subtitle {
@@ -561,7 +650,7 @@ body[data-mode="writing"] .raw-memo-textarea {
   flex-wrap: wrap;
   gap: 0.75rem 1.5rem;
   padding: 0.6rem 0.85rem;
-  background-color: #f8fafc;
+  background-color: var(--app-surface-subtle);
   border: 1px solid var(--app-border);
   border-radius: 8px;
 }
@@ -600,7 +689,7 @@ body[data-mode="writing"] .raw-memo-textarea {
 
 .tab-btn:hover {
   color: var(--app-text);
-  background-color: #f1f5f9;
+  background-color: var(--app-surface-hover);
 }
 
 .tab-btn.active {
@@ -635,6 +724,7 @@ body[data-mode="writing"] .raw-memo-textarea {
 .subsection-head h3 {
   margin: 0;
   font-size: 0.98rem;
+  color: var(--app-text-strong);
 }
 
 .helper-text {
@@ -645,11 +735,11 @@ body[data-mode="writing"] .raw-memo-textarea {
 
 .hashtag-preview {
   padding: 0.4rem 0.65rem;
-  background-color: #f8fafc;
-  border: 1px dashed #cbd5e1;
+  background-color: var(--app-surface-subtle);
+  border: 1px dashed var(--app-border-dashed);
   border-radius: 6px;
   font-size: 0.84rem;
-  color: #1d4ed8;
+  color: var(--app-accent);
   word-break: break-word;
 }
 
@@ -671,7 +761,7 @@ body[data-mode="writing"] .raw-memo-textarea {
 .char-counter {
   font-size: 0.88rem;
   font-weight: 700;
-  color: #334155;
+  color: var(--app-text-label);
 }
 
 .char-counter.over-limit {
@@ -682,7 +772,7 @@ body[data-mode="writing"] .raw-memo-textarea {
   margin: 0;
   padding: 0.45rem 0.7rem;
   background-color: var(--app-danger-soft);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--app-danger-border);
   border-radius: 6px;
   color: var(--app-danger);
   font-size: 0.84rem;
@@ -692,7 +782,8 @@ body[data-mode="writing"] .raw-memo-textarea {
 .output-preview {
   margin: 0;
   padding: 0.9rem 1rem;
-  background-color: #f8fafc;
+  background-color: var(--app-surface-subtle);
+  color: var(--app-text);
   border: 1px solid var(--app-border);
   border-radius: 8px;
   white-space: pre-wrap;
@@ -714,14 +805,14 @@ body[data-mode="writing"] .raw-memo-textarea {
 .thread-card {
   border: 1px solid var(--app-border);
   border-radius: 8px;
-  background-color: #ffffff;
+  background-color: var(--app-surface);
   overflow: hidden;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .thread-card.copied {
-  border-color: #86efac;
-  background-color: #f7fee7;
+  border-color: var(--app-copied-border);
+  background-color: var(--app-copied-bg);
 }
 
 .thread-card-head {
@@ -731,12 +822,12 @@ body[data-mode="writing"] .raw-memo-textarea {
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.5rem 0.8rem;
-  background-color: #f8fafc;
+  background-color: var(--app-surface-subtle);
   border-bottom: 1px solid var(--app-border);
 }
 
 .thread-card.copied .thread-card-head {
-  background-color: #ecfdf5;
+  background-color: var(--app-copied-head-bg);
 }
 
 .thread-card-meta {
@@ -766,6 +857,7 @@ body[data-mode="writing"] .raw-memo-textarea {
   font-size: 0.9rem;
   line-height: 1.65;
   background: transparent;
+  color: var(--app-text);
 }
 
 .thread-empty {
@@ -792,11 +884,11 @@ body[data-mode="writing"] .raw-memo-textarea {
 .toast {
   padding: 0.6rem 0.95rem;
   border-radius: 8px;
-  background-color: #1e293b;
-  color: #ffffff;
+  background-color: var(--app-toast-bg);
+  color: var(--app-toast-text);
   font-size: 0.86rem;
   font-weight: 600;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
   opacity: 0;
   transform: translateY(8px);
   transition: opacity 0.18s ease, transform 0.18s ease;
@@ -809,10 +901,12 @@ body[data-mode="writing"] .raw-memo-textarea {
 
 .toast.toast-error {
   background-color: var(--app-danger);
+  color: #ffffff;
 }
 
 .toast.toast-success {
   background-color: var(--app-success);
+  color: #ffffff;
 }
 
 /* レスポンシブ調整（狭い画面では縦並び） */
@@ -847,7 +941,6 @@ body[data-mode="writing"] .raw-memo-textarea {
   .field-category,
   .field-env,
   .field-tracks,
-  .field-compared,
   .field-tags {
     grid-column: span 12;
   }

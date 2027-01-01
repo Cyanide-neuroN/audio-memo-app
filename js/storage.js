@@ -181,6 +181,7 @@
   function loadPrefs() {
     const defaults = {
       mode: 'normal',
+      theme: 'light',
       includeMeta: false,
       includeHashtags: false,
       activeTab: 'x',
@@ -206,23 +207,90 @@
     }
   }
 
+  function normalizeStringList(list, maxLen) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const result = [];
+    for (let i = 0; i < list.length; i++) {
+      const val = typeof list[i] === 'string' ? list[i].trim() : '';
+      if (!val || seen.has(val)) continue;
+      seen.add(val);
+      result.push(val);
+      if (maxLen && result.length >= maxLen) break;
+    }
+    return result;
+  }
+
+  function createEmptyPresetsStore() {
+    return {
+      environment: { presets: [], history: [] },
+      tracks: { presets: [], history: [] },
+    };
+  }
+
+  function normalizePresetsStore(raw) {
+    const empty = createEmptyPresetsStore();
+    if (!raw || typeof raw !== 'object') {
+      return empty;
+    }
+    const maxHistory = AudioMemo.CONFIG.HISTORY_MAX_ITEMS || 30;
+    const envRaw = raw.environment && typeof raw.environment === 'object' ? raw.environment : {};
+    const tracksRaw = raw.tracks && typeof raw.tracks === 'object' ? raw.tracks : {};
+    return {
+      environment: {
+        presets: normalizeStringList(envRaw.presets),
+        history: normalizeStringList(envRaw.history, maxHistory),
+      },
+      tracks: {
+        presets: normalizeStringList(tracksRaw.presets),
+        history: normalizeStringList(tracksRaw.history, maxHistory),
+      },
+    };
+  }
+
+  function loadPresetsStore() {
+    try {
+      const raw = global.localStorage.getItem(AudioMemo.CONFIG.STORAGE_KEYS.PRESETS);
+      if (!raw) return createEmptyPresetsStore();
+      return normalizePresetsStore(JSON.parse(raw));
+    } catch (err) {
+      console.error('Failed to load presets from LocalStorage:', err);
+      return createEmptyPresetsStore();
+    }
+  }
+
+  function savePresetsStore(store) {
+    try {
+      const normalized = normalizePresetsStore(store);
+      global.localStorage.setItem(
+        AudioMemo.CONFIG.STORAGE_KEYS.PRESETS,
+        JSON.stringify(normalized)
+      );
+      return true;
+    } catch (err) {
+      console.error('Failed to save presets to LocalStorage:', err);
+      return false;
+    }
+  }
+
   /**
-   * 全データをJSON文字列として生成する
+   * 全データをJSON文字列として生成する（案A：プリセット・履歴も含める）
    */
-  function buildExportJson(memos) {
+  function buildExportJson(memos, presetsStore) {
     const payload = {
       app: 'audio-review-memo',
       version: 1,
       exportedAt: new Date().toISOString(),
       memos: memos,
+      presets: normalizePresetsStore(presetsStore),
     };
     return JSON.stringify(payload, null, 2);
   }
 
   /**
-   * JSONテキストを検証・パースしてメモ配列を返す
+   * JSONテキストを検証・パースしてメモ配列とプリセット（存在時のみ）を返す
    */
-  function parseImportJson(jsonText) {
+  function parseImportBundle(jsonText) {
     let parsed;
     try {
       parsed = JSON.parse(jsonText);
@@ -241,7 +309,7 @@
     }
 
     const now = new Date().toISOString();
-    return list
+    const memos = list
       .filter(function (item) {
         return item && typeof item === 'object';
       })
@@ -252,6 +320,24 @@
         if (!memo.updatedAt) memo.updatedAt = now;
         return memo;
       });
+
+    const hasPresets =
+      parsed &&
+      !Array.isArray(parsed) &&
+      parsed.presets &&
+      typeof parsed.presets === 'object';
+
+    return {
+      memos: memos,
+      presets: hasPresets ? normalizePresetsStore(parsed.presets) : null,
+    };
+  }
+
+  /**
+   * 後方互換用：メモ配列のみを返す
+   */
+  function parseImportJson(jsonText) {
+    return parseImportBundle(jsonText).memos;
   }
 
   AudioMemo.Storage = {
@@ -264,7 +350,12 @@
     clearDraft: clearDraft,
     loadPrefs: loadPrefs,
     savePrefs: savePrefs,
+    createEmptyPresetsStore: createEmptyPresetsStore,
+    normalizePresetsStore: normalizePresetsStore,
+    loadPresetsStore: loadPresetsStore,
+    savePresetsStore: savePresetsStore,
     buildExportJson: buildExportJson,
+    parseImportBundle: parseImportBundle,
     parseImportJson: parseImportJson,
   };
 })(window);
